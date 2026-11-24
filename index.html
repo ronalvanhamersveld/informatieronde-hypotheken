@@ -286,6 +286,19 @@
   .faq details p { margin: 0 0 18px; color: #39475a; }
   .dcard .btn { margin-top: auto; align-self: stretch; }
   .dcard .spacer { height: 14px; }
+  /* Vandaag / afgelopen (automatisch op datum) */
+  .today-bar { background: var(--green); color: var(--navy); }
+  .today-bar .wrap { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 14px; padding-top: 14px; padding-bottom: 14px; text-align: center; font-size: 1.05rem; }
+  .today-bar .pill { background: var(--navy); color: #fff; font-weight: 800; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; padding: 5px 14px; border-radius: 999px; }
+  .today-bar a { color: var(--navy); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+  .dcard { position: relative; }
+  .dcard.is-today { outline: 3px solid var(--green); outline-offset: -3px; }
+  .dcard.is-today .date { background: var(--green); }
+  .dcard .state { display: none; margin-left: auto; background: #fff; color: var(--navy); font-weight: 800; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; }
+  .dcard.is-today .state, .dcard.is-past .state { display: inline-block; }
+  .dcard.is-past { opacity: .55; }
+  .dcard.is-past .date { background: var(--muted); }
+  .dcard.is-past .btn { pointer-events: none; border-color: var(--line); color: var(--muted); }
 
   /* Value / pricing */
   .value { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }
@@ -367,6 +380,13 @@
     </nav>
   </div>
 </header>
+
+<div class="today-bar" id="today-bar" hidden>
+  <div class="wrap">
+    <span class="pill">Vandaag</span>
+    <span>Informatieavond in <strong data-f="city"></strong> · ontvangst vanaf <strong data-f="time"></strong> uur · <a data-f="route" href="#data" target="_blank" rel="noopener">route</a></span>
+  </div>
+</div>
 
 <main>
   <!-- HERO -->
@@ -493,8 +513,8 @@
         <p>Drie avonden bij Van der Valk, verspreid over het land. Het programma is elke avond gelijk.</p>
       </div>
       <div class="dates">
-        <div class="dcard">
-          <div class="date"><div class="day">24</div><div><div class="mon">november</div><div class="wd">dinsdag</div></div></div>
+        <div class="dcard" data-date="2026-11-24">
+          <div class="date"><div class="day">24</div><div><div class="mon">november</div><div class="wd">dinsdag</div></div><span class="state"></span></div>
           <div class="info">
             <h3 class="city">Oostzaan</h3>
             <address class="meta">📍 <a href="https://www.google.com/maps/search/?api=1&amp;query=Van+der+Valk+Hotel+Oostzaan+Westeinde+1" target="_blank" rel="noopener">Van der Valk Hotel Oostzaan, Westeinde 1</a></address>
@@ -503,8 +523,8 @@
             <a class="btn btn-outline" href="https://cdn.flxml.eu/f-5dce2db868e393c3" target="_blank" rel="noopener">Aanmelden voor Oostzaan</a>
           </div>
         </div>
-        <div class="dcard">
-          <div class="date"><div class="day">25</div><div><div class="mon">november</div><div class="wd">woensdag</div></div></div>
+        <div class="dcard" data-date="2026-11-25">
+          <div class="date"><div class="day">25</div><div><div class="mon">november</div><div class="wd">woensdag</div></div><span class="state"></span></div>
           <div class="info">
             <h3 class="city">Ridderkerk</h3>
             <address class="meta">📍 <a href="https://www.google.com/maps/search/?api=1&amp;query=Van+der+Valk+Hotel+Ridderkerk+Krommeweg+1" target="_blank" rel="noopener">Van der Valk Hotel Ridderkerk, Krommeweg 1</a></address>
@@ -513,8 +533,8 @@
             <a class="btn btn-outline" href="https://cdn.flxml.eu/f-5dce2db868e393c3" target="_blank" rel="noopener">Aanmelden voor Ridderkerk</a>
           </div>
         </div>
-        <div class="dcard">
-          <div class="date"><div class="day">26</div><div><div class="mon">november</div><div class="wd">donderdag</div></div></div>
+        <div class="dcard" data-date="2026-11-26">
+          <div class="date"><div class="day">26</div><div><div class="mon">november</div><div class="wd">donderdag</div></div><span class="state"></span></div>
           <div class="info">
             <h3 class="city">Houten</h3>
             <address class="meta">📍 <a href="https://www.google.com/maps/search/?api=1&amp;query=Van+der+Valk+Hotel+Houten+Hoofdveste+25" target="_blank" rel="noopener">Van der Valk Hotel Houten, Hoofdveste 25</a></address>
@@ -602,6 +622,33 @@
 <div class="mobile-cta">
   <a class="btn btn-primary" href="https://cdn.flxml.eu/f-5dce2db868e393c3" target="_blank" rel="noopener">Aanmelden · € 24,50 excl. btw</a>
 </div>
+
+<script>
+/* Markeert automatisch de avond van vandaag en de avonden die al geweest zijn (tijdzone Nederland). */
+(function () {
+  try {
+    var q = /[?&]testdatum=(\d{4}-\d{2}-\d{2})/.exec(location.search);
+    var today = q ? q[1] : new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    var cards = document.querySelectorAll('.dcard[data-date]');
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i], d = c.getAttribute('data-date'), state = c.querySelector('.state'), btn = c.querySelector('.btn');
+      if (d === today) {
+        c.classList.add('is-today');
+        state.textContent = 'Vandaag';
+        var bar = document.getElementById('today-bar');
+        bar.querySelector('[data-f="city"]').textContent = c.querySelector('.city').textContent;
+        bar.querySelector('[data-f="time"]').textContent = c.querySelector('time').textContent;
+        bar.querySelector('[data-f="route"]').href = c.querySelector('address a').href;
+        bar.hidden = false;
+      } else if (d < today) {
+        c.classList.add('is-past');
+        state.textContent = 'Geweest';
+        if (btn) { btn.textContent = 'Deze avond is geweest'; btn.removeAttribute('href'); btn.setAttribute('aria-disabled', 'true'); }
+      }
+    }
+  } catch (e) {}
+})();
+</script>
 
 </body>
 </html>
