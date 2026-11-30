@@ -99,7 +99,7 @@
     <!-- Inloggen -->
     <section class="card lock" id="lock">
       <h2>Open de toolkit</h2>
-      <p>Vul het wachtwoord in dat je van Bureau DFO hebt ontvangen.</p>
+      <p>Vul het wachtwoord in dat je van Bureau DFO hebt ontvangen. Hoofdletters, spaties en streepjes maken niet uit.</p>
       <form id="form" autocomplete="off">
         <label class="f" for="pw">Wachtwoord</label>
         <div class="pw">
@@ -140,8 +140,11 @@
 
   function b64(s) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
 
+  /* Hoofdletters, spaties, streepjes, punten en liggende streepjes maken niet uit. */
+  function norm(pw) { return String(pw).normalize('NFKC').toLowerCase().replace(/[\s\-_.‐-―]/g, ''); }
+
   async function derive(pw, meta) {
-    var base = await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveBits']);
+    var base = await crypto.subtle.importKey('raw', te.encode(meta.v >= 2 ? norm(pw) : pw), 'PBKDF2', false, ['deriveBits']);
     var bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: b64(meta.salt), iterations: meta.iter, hash: 'SHA-256' }, base, 512));
     return {
       aes: await crypto.subtle.importKey('raw', bits.slice(0, 32), { name: 'AES-CBC' }, false, ['decrypt']),
