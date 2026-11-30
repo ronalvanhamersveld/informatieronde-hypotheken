@@ -99,7 +99,7 @@
     <!-- Inloggen -->
     <section class="card lock" id="lock">
       <h2>Open de toolkit</h2>
-      <p>Vul het wachtwoord in dat je van Bureau DFO hebt ontvangen. Hoofdletters, spaties en streepjes maken niet uit.</p>
+      <p>Vul het wachtwoord in dat je van Bureau DFO hebt ontvangen. Hoofdletters maken niet uit.</p>
       <form id="form" autocomplete="off">
         <label class="f" for="pw">Wachtwoord</label>
         <div class="pw">
@@ -143,8 +143,36 @@
   /* Hoofdletters, spaties, streepjes, punten en liggende streepjes maken niet uit. */
   function norm(pw) { return String(pw).normalize('NFKC').toLowerCase().replace(/[\s\-_.‐-―]/g, ''); }
 
+  /* Eén typfout mag: een letter te veel, te weinig, verkeerd of twee letters omgedraaid. */
+  function edits1(w) {
+    var abc = 'abcdefghijklmnopqrstuvwxyz0123456789', out = [w], seen = {}; seen[w] = 1;
+    function add(x) { if (!seen[x]) { seen[x] = 1; out.push(x); } }
+    for (var i = 0; i <= w.length; i++) {
+      var L = w.slice(0, i), R = w.slice(i);
+      if (R) add(L + R.slice(1));
+      if (R.length > 1) add(L + R[1] + R[0] + R.slice(2));
+      for (var j = 0; j < abc.length; j++) { var c = abc[j]; if (R) add(L + c + R.slice(1)); add(L + c + R); }
+    }
+    return out;
+  }
+  function b64enc(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+  async function resolve(pw, meta) {
+    var n = norm(pw);
+    if (!meta.check) return n;
+    var cs = b64(meta.csalt), cands = edits1(n);
+    for (var i = 0; i < cands.length; i++) {
+      var p = te.encode(cands[i]), buf = new Uint8Array(cs.length + p.length); buf.set(cs); buf.set(p, cs.length);
+      if (b64enc(new Uint8Array(await crypto.subtle.digest('SHA-256', buf))) === meta.check) return cands[i];
+    }
+    return n;
+  }
+
+  /* Versie 4: alleen hoofdletters maken niet uit (en spaties aan begin/eind). */
+  function lower(pw) { return String(pw).normalize('NFKC').toLowerCase().trim(); }
+
   async function derive(pw, meta) {
-    var base = await crypto.subtle.importKey('raw', te.encode(meta.v >= 2 ? norm(pw) : pw), 'PBKDF2', false, ['deriveBits']);
+    var key = meta.v >= 4 ? lower(pw) : meta.v >= 3 ? await resolve(pw, meta) : meta.v >= 2 ? norm(pw) : pw;
+    var base = await crypto.subtle.importKey('raw', te.encode(key), 'PBKDF2', false, ['deriveBits']);
     var bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: b64(meta.salt), iterations: meta.iter, hash: 'SHA-256' }, base, 512));
     return {
       aes: await crypto.subtle.importKey('raw', bits.slice(0, 32), { name: 'AES-CBC' }, false, ['decrypt']),
